@@ -63,5 +63,38 @@ python3 /gino/germline/gino.py calling -f /task/out/SRRXXXXXX.fastq.gz /task/out
 
 ## 3. PRS Calculation
 
+```bash
+# Convert vcf to plink binary files (.bim/.bed/.fam)
+for folder in "${folders[@]}"; do .././plink --vcf ./$folder/$folder.vcf --keep-allele-order --make-bed --out ./$folder/"$folder"; done
+
+# Fill missing values
+for folder in "${folders[@]}"; do .././plink --bfile ./$folder/"$folder" --set-missing-var-ids @:# --make-bed --keep-allele-order --out ./$folder/"$folder"_filled; done
+
+# Calculate allele frequencies
+for folder in "${folders[@]}"; do .././plink2 --bfile ./$folder/"$folder"_filled --freq --out ./$folder/freq; done
+
+# Match variants
+for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_combined.txt -t ./$folder/"$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/; done
+
+# Calculate score
+for folder in "${folders[@]}"; do .././plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile ./$folder/"$folder"_filled --read-freq ./$folder/freq.afreq --out ./$folder/PGS001866/plink2; done
+```
+
+
 ## 4. PCA
 
+```bash
+bgzip -c SRRXXXXXXX.vcf > SRRXXXXXXXXXX.vcf.gz 
+bcftools index SRRXXXXXXXXXX.vcf.gz
+bcftools merge SRRXXXXXX.vcf.gz SRRXXXXXXXX2.vcf.gz > merged.vcf
+../.././plink --bfile merged --genome --out merged_GIBD
+../.././plink --bfile merged --cluster --read-genome merged_GIBD.genome --mds-plot 4 --K 2 --out strat
+```
+
+```r
+strat <- read.table("PCA.txt", header=T)
+strat$pheno<-c(rep("endo",9),rep("control",15))
+ggplot(strat, aes(x=C1, y=C2)) + geom_point(aes(colour = factor(pheno))) + 
+  xlab("PC1") + ylab("PC2")+theme_classic()+
+  scale_color_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))
+```
