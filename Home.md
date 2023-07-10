@@ -83,10 +83,17 @@ for folder in "${folders[@]}"; do .././plink2 --score ./$folder/PGS001866/"$fold
 
 ## 4. PCA
 
+To perform a PCA, first we need to merge all the vcf files of all the samples
 ```bash
 bgzip -c SRRXXXXXXX.vcf > SRRXXXXXXXXXX.vcf.gz 
 bcftools index SRRXXXXXXXXXX.vcf.gz
-bcftools merge SRRXXXXXX.vcf.gz SRRXXXXXXXX2.vcf.gz > merged.vcf
+
+# To obtain the list of files to merge
+ls *.vcf.gz | split - files
+cat filesaa |tr '\n' ' '
+
+bcftools merge <list_of_files_to_be_merged> > merged.vcf
+.././plink --vcf merged.vcf --keep-allele-order --make-bed --out merged
 ../.././plink --bfile merged --genome --out merged_GIBD
 ../.././plink --bfile merged --cluster --read-genome merged_GIBD.genome --mds-plot 4 --K 2 --out strat
 ```
@@ -95,6 +102,6 @@ bcftools merge SRRXXXXXX.vcf.gz SRRXXXXXXXX2.vcf.gz > merged.vcf
 strat <- read.table("PCA.txt", header=T)
 strat$pheno<-c(rep("endo",9),rep("control",15))
 ggplot(strat, aes(x=C1, y=C2)) + geom_point(aes(colour = factor(pheno))) + 
-  xlab("PC1") + ylab("PC2")+theme_classic()+
+  xlab("PC1") + ylab("PC2") + theme_classic() +
   scale_color_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))
 ```
