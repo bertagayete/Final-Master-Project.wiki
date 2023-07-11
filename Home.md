@@ -3,6 +3,8 @@
 We downloaded genomic data from two different projects: [PRJNA612486](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA612486) (endometriosis cases) and [PRJNA728520](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA728520) (controls). We used the [SRA Toolkit](https://github.com/ncbi/sra-tools/wiki/02.-Installing-SRA-Toolkit) to download the data from SRA. 
 
 ```bash
+export PATH=$PATH:$PWD/sratoolkit.3.0.1-ubuntu64/bin
+
 prefetch <RUN ID>
 cd <RUN ID>
 fastq-dump --gzip <RUN ID>.sra . --split-files
