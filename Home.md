@@ -52,32 +52,58 @@ We used the software GINO, which performs the alignment using the Burrows-Wheele
 The bed file used for the endometriosis samples was the SureSelect Human All Exon V7 (Agilent). XXXXXXX
 
 ```bash
+docker pull rbarcelonasequentia/gino:1.2.7
+
 docker run --rm -v /media/sequentia/sdb1/visitor12/gino/:/gino/ \
 -v /media/sequentia/sdb1/visitor12/REFERENCE/hg19/:/task/in/reference/\ 
--v /media/sequentia/sdb1/visitor12/SRRXXXX/:/task/out/ -v /media/sequentia/synology_backup/asquitieri/:/task/NAS/ \
+-v /media/sequentia/sdb1/visitor12/SRRXXXXXXX/:/task/out/ -v /media/sequentia/synology_backup/asquitieri/:/task/NAS/ \
 -v /media/sequentia/synology_backup/asquitieri/SNP/:/task/in/SNP/ \
 -v /media/sequentia/sdb1/visitor12/bed_files/:/task/bed/ f465d27ce9bd \
 python3 /gino/germline/gino.py calling -f /task/out/SRRXXXXXX.fastq.gz /task/out/SRRXXXXXX_2.fastq.gz \
 --bed /task/bed/XXXXXXXXX.bed --bed-annot /task/bed/XXXXXXXXXXXX.bed   --genome hg19 --sequencing TS -p MACROGEN
+
+mkdir PRS_Results
+cp /media/sequentia/sdb1/visitor12/SRRXXXXXXX/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /media/sequentia/sdb1/visitor12/PRS_Results/
 ```
 
 ## 3. PRS Calculation
 
+First, PRS must be downloaded and plink must be installed:
+
 ```bash
+download_scorefiles --pgs PGS001866,PGS002077 --build GRCh37 --outdir /media/sequentia/sdb1/visitor12/PRS_Results
+
+# Obtain long format of score file
+combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_combined.txt
+combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_combined.txt
+```
+
+```bash
+# Generate an array with all the samples names
+folders=("SRR14478014" "SRR14478020" "SRR14478026" "SRR14478042" "SRR14478011" "SRR14478018" "SRR14478041" "SRR14478044" "SRR14478047" "SRR14478050" "SRR14478053" "SRR14478054" "SRR14478062" "SRR14478068" "SRR14478072" "SRR11304582" "SRR11304583" "SRR11304584" "SRR11304585"  "SRR11304589" "SRR11304586"  "SRR11304590" "SRR11304587"  "SRR11304591")
+
+cd /media/sequentia/sdb1/visitor12/PRS_Results/
+
 # Convert vcf to plink binary files (.bim/.bed/.fam)
-for folder in "${folders[@]}"; do .././plink --vcf ./$folder/$folder.vcf --keep-allele-order --make-bed --out ./$folder/"$folder"; done
+for folder in "${folders[@]}"; do plink --vcf $folder.vcf --keep-allele-order --make-bed --out "$folder"; done
 
 # Fill missing values
-for folder in "${folders[@]}"; do .././plink --bfile ./$folder/"$folder" --set-missing-var-ids @:# --make-bed --keep-allele-order --out ./$folder/"$folder"_filled; done
+for folder in "${folders[@]}"; do plink --bfile "$folder" --set-missing-var-ids @:# --make-bed --keep-allele-order --out "$folder"_filled; done
 
 # Calculate allele frequencies
-for folder in "${folders[@]}"; do .././plink2 --bfile ./$folder/"$folder"_filled --freq --out ./$folder/freq; done
+for folder in "${folders[@]}"; do plink2 --bfile "$folder"_filled --freq --out "$folder"_freq; done
 
 # Match variants
-for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_combined.txt -t ./$folder/"$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/; done
+for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS001866_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/; done
+for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/; done
 
 # Calculate score
-for folder in "${folders[@]}"; do .././plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile ./$folder/"$folder"_filled --read-freq ./$folder/freq.afreq --out ./$folder/PGS001866/plink2; done
+for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2; done
+for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS002077/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS002077/plink2; done
+
+# See score of each sample
+for folder in "${folders[@]}"; do cat ./$folder/PGS001866/plink2.sscore; done
+for folder in "${folders[@]}"; do cat ./$folder/PGS002077/plink2.sscore; done
 ```
 
 
