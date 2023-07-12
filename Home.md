@@ -68,17 +68,20 @@ mkdir PRS_Results
 cp /media/sequentia/sdb1/visitor12/SRRXXXXXXX/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /media/sequentia/sdb1/visitor12/PRS_Results/
 ```
 
-## 3. PRS Calculation
+## 3. Plygenic risk score (PRS) Calculation
 
-First, PRS must be downloaded and plink must be installed:
+First, the PRS scorefiles must be downloaded from the PGS catalog through the [PGS Catalog utilities](https://github.com/PGScatalog/pgscatalog_utils). Scoring files were downloaded by the PGS ID (accession) in genome build GRCh37.
 
 ```bash
+# Downloading scoring files using the PGS Catalog API
 download_scorefiles --pgs PGS001866,PGS002077 --build GRCh37 --outdir /media/sequentia/sdb1/visitor12/PRS_Results
 
-# Obtain long format of score file
+# Obtain the long format of the score files
 combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_combined.txt
 combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_combined.txt
 ```
+
+Second, the scoring file variants must be matched against variants in the target dataset. Target variants must be in plink binary format (bfile: .bim/.bed/.fam). Thus, before performing the match, vcf files must be converted to plink binary format using [PLINK 1.9](www.cog-genomics.org/plink/1.9/). Previously, PLINK 1 must be installed. 
 
 ```bash
 # Generate an array with all the samples names
@@ -98,8 +101,11 @@ for folder in "${folders[@]}"; do plink2 --bfile "$folder"_filled --freq --out "
 # Match variants
 for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS001866_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/; done
 for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/; done
+```
+Once the match step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) --score function. FORMULA!!!! 
 
-# Calculate score
+```bash
+# Calculate PRS for each sample
 for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2; done
 for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS002077/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS002077/plink2; done
 
