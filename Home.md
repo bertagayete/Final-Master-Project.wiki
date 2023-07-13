@@ -98,19 +98,30 @@ folders=("SRR14478014" "SRR14478020" "SRR14478026" "SRR14478042" "SRR14478011" "
 cd /media/sequentia/sdb1/visitor12/PRS_Results/
 
 # Convert vcf to plink binary files (.bim/.bed/.fam)
-for folder in "${folders[@]}"; do plink --vcf $folder.vcf --keep-allele-order --make-bed --out "$folder"; done
+for folder in "${folders[@]}"; do 
+  plink --vcf $folder.vcf --keep-allele-order --make-bed --out "$folder"
+done
 
 # Fill missing values
-for folder in "${folders[@]}"; do plink --bfile "$folder" --set-missing-var-ids @:# --make-bed --keep-allele-order --out "$folder"_filled; done
+for folder in "${folders[@]}"; do 
+  plink --bfile "$folder" --set-missing-var-ids @:# --make-bed --keep-allele-order --out "$folder"_filled
+done
 
 # Calculate allele frequencies
-for folder in "${folders[@]}"; do plink2 --bfile "$folder"_filled --freq --out "$folder"_freq; done
+for folder in "${folders[@]}"; do 
+  plink2 --bfile "$folder"_filled --freq --out "$folder"_freq
+done
 
 # Match variants
-for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS001866_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/; done
-for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/; done
+for folder in "${folders[@]}"; do 
+ match_variants -d "$folder"_filled -s PGS001866_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/
+done
+
+for folder in "${folders[@]}"; do 
+  match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/
+done
 ```
-Once the match step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) --score function. The score is calculated following the next formula:
+Once the match step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) `--score` function. The score is calculated following the next formula:
 > ![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/e76a5f8a-f587-4c82-88b1-e5af61f71f29),
 >
 > where _β_<sub>i</sub> is the effect size of SNP _i, dosage<sub>ij</sub>_ is the number of effect alleles observed in the sample _j_,
@@ -118,14 +129,22 @@ Once the match step is over, the PRS of each sample can be assessed using [PLINK
 
 ```bash
 # Calculate PRS for each sample
-for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz \
---bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2; done
-for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS002077/"$folder"-filled_ALL_additive_0.scorefile.gz \
---bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS002077/plink2; done
+for folder in "${folders[@]}"; do 
+  plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2
+done
 
-# See score of each sample
-for folder in "${folders[@]}"; do cat ./$folder/PGS001866/plink2.sscore; done
-for folder in "${folders[@]}"; do cat ./$folder/PGS002077/plink2.sscore; done
+for folder in "${folders[@]}"; do 
+  plink2 --score ./$folder/PGS002077/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS002077/plink2
+done
+
+# See PRS of each sample
+for folder in "${folders[@]}"; do 
+  cat ./$folder/PGS001866/plink2.sscore
+done
+
+for folder in "${folders[@]}"; do 
+  cat ./$folder/PGS002077/plink2.sscore
+done
 ```
 
 
@@ -139,8 +158,13 @@ docker run -v /media/sequentia/sdb1/visitor12:/task/ -it f465d27ce9bd
 
 # The input of bcftools merge are compressed vcf files, thus, we needed to compress them
 # Compression of the vcf files and creation of an index for the bgzip compressed vcf files
-for folder in "${folders[@]}", do bgzip -c "$folder".vcf > "$folder".vcf.gz; done 
-for folder in "${folders[@]}", do bcftools index "$folder".vcf.gz; done
+for folder in "${folders[@]}", do 
+  bgzip -c "$folder".vcf > "$folder".vcf.gz
+done 
+
+for folder in "${folders[@]}", do 
+  bcftools index "$folder".vcf.gz
+done
 
 # Obtain the list of files to merge
 ls *.vcf.gz | split - files
@@ -155,7 +179,7 @@ bcftools merge <list_of_files_to_be_merged> > merged.vcf
 # Calculate pairwise identity-by-state (IBS) distance metrics
 ../.././plink --bfile merged --genome --out merged_GIBD
 
-# Multidimensional scaling analysis on the N x N matrix of genome-wide IBS pairwise distances
+# Multidimensional scaling analysis on the N x N matrix of IBS pairwise distances
 ../.././plink --bfile merged --cluster --read-genome merged_GIBD.genome --mds-plot 4 --K 2 --out strat
 ```
 
