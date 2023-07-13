@@ -129,22 +129,37 @@ for folder in "${folders[@]}"; do cat ./$folder/PGS002077/plink2.sscore; done
 ```
 
 
-## 4. PCA
+## 4. Principal Component Analysis (PCA)
 
-To perform a PCA, first we need to merge all the vcf files of all the samples
+To perform a PCA, first we need to merge all the vcf files of all the samples. Then, the merged vcf must be converted into PLINK binary format to calculate the firsts principal components using PLINK 1.9. To merge the vcfs, the `bcftools merge` function was used.
+
 ```bash
-bgzip -c SRRXXXXXXX.vcf > SRRXXXXXXXXXX.vcf.gz 
-bcftools index SRRXXXXXXXXXX.vcf.gz
+# Run docker
+docker run -v /media/sequentia/sdb1/visitor12:/task/ -it f465d27ce9bd
 
-# To obtain the list of files to merge
+# The input of bcftools merge are compressed vcf files, thus, we needed to compress them
+# Compression of the vcf files and creation of an index for the bgzip compressed vcf files
+for folder in "${folders[@]}", do bgzip -c "$folder".vcf > "$folder".vcf.gz; done 
+for folder in "${folders[@]}", do bcftools index "$folder".vcf.gz; done
+
+# Obtain the list of files to merge
 ls *.vcf.gz | split - files
 cat filesaa |tr '\n' ' '
 
+# Merge vcf.gz files
 bcftools merge <list_of_files_to_be_merged> > merged.vcf
+
+# vcf to plink binary format
 .././plink --vcf merged.vcf --keep-allele-order --make-bed --out merged
+
+# Calculate pairwise identity-by-state (IBS) distance metrics
 ../.././plink --bfile merged --genome --out merged_GIBD
+
+# Multidimensional scaling analysis on the N x N matrix of genome-wide IBS pairwise distances
 ../.././plink --bfile merged --cluster --read-genome merged_GIBD.genome --mds-plot 4 --K 2 --out strat
 ```
+
+After all these steps, we used R to represent the two first principal compoments.
 
 ```r
 strat <- read.table("PCA.txt", header=T)
