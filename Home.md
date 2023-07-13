@@ -8,6 +8,8 @@ export PATH=$PATH:$PWD/sratoolkit.3.0.1-ubuntu64/bin
 prefetch <RUN ID>
 cd <RUN ID>
 fastq-dump --gzip <RUN ID>.sra . --split-files
+
+# This step was performed for each of the 24 samples with each of the RUN IDs
 ```
 The data was downloaded in FASTQ format.
 
@@ -49,28 +51,32 @@ Endometriosis | SRR11304591 | 35
 
 ## 2. Variant calling
 
-We used the software GINO, which performs the alignment using the Burrows-Wheeler Alignment Tool and the variant calling using the HaplotypeCaller of GATK.
+We used the software GINO from Sequentia Biotech, Barcelona, to perform the aligment and the variant calling. GINO performs the alignment using the Burrows-Wheeler Alignment (BWA) Tool and the variant calling using the HaplotypeCaller of GATK.
 
-The bed file used for the endometriosis samples was the SureSelect Human All Exon V7 (Agilent). XXXXXXX
+The bed file used for the endometriosis samples was the Agilent SureSelect Human All Exon V7 modified by adding the genomic positions of the score. Besides, the bed file used for the control samples was the Agilent SureSelect Human All Exon V6.
 
 ```bash
+# Download GINO image from a repository
 docker pull rbarcelonasequentia/gino:1.2.7
 
+# Run docker and gino.py by providing the FASTQ files, the bed file, and reference genome files
+# This step was performed for each of the 24 samples
 docker run --rm -v /media/sequentia/sdb1/visitor12/gino/:/gino/ \
 -v /media/sequentia/sdb1/visitor12/REFERENCE/hg19/:/task/in/reference/\ 
 -v /media/sequentia/sdb1/visitor12/SRRXXXXXXX/:/task/out/ -v /media/sequentia/synology_backup/asquitieri/:/task/NAS/ \
 -v /media/sequentia/synology_backup/asquitieri/SNP/:/task/in/SNP/ \
 -v /media/sequentia/sdb1/visitor12/bed_files/:/task/bed/ f465d27ce9bd \
 python3 /gino/germline/gino.py calling -f /task/out/SRRXXXXXX.fastq.gz /task/out/SRRXXXXXX_2.fastq.gz \
---bed /task/bed/XXXXXXXXX.bed --bed-annot /task/bed/XXXXXXXXXXXX.bed   --genome hg19 --sequencing TS -p MACROGEN
+--bed /task/bed/XXXXXXXXXXX.bed --bed-annot /task/bed/XXXXXXXXXXXX.bed   --genome hg19 --sequencing TS -p MACROGEN
 
+# Put all the vcf files in the same folder
 mkdir PRS_Results
 cp /media/sequentia/sdb1/visitor12/SRRXXXXXXX/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /media/sequentia/sdb1/visitor12/PRS_Results/
 ```
 
 ## 3. Plygenic risk score (PRS) Calculation
 
-First, the PRS scorefiles must be downloaded from the PGS catalog through the [PGS Catalog utilities](https://github.com/PGScatalog/pgscatalog_utils). Scoring files were downloaded by the PGS ID (accession) in genome build GRCh37.
+First, the PRS scorefiles must be downloaded from the PGS catalog through the [PGS Catalog utilities](https://github.com/PGScatalog/pgscatalog_utils). Scoring files were downloaded by its PGS ID (accession) in genome build GRCh37.
 
 ```bash
 # Downloading scoring files using the PGS Catalog API
@@ -81,11 +87,13 @@ combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS0
 combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_combined.txt
 ```
 
-Second, the scoring file variants must be matched against variants in the target dataset. Target variants must be in plink binary format (bfile: .bim/.bed/.fam). Thus, before performing the match, vcf files must be converted to plink binary format using [PLINK 1.9](www.cog-genomics.org/plink/1.9/). Previously, PLINK 1 must be installed. 
+Then, the scoring file variants must be matched against the variants in the target dataset. Target variants must be in plink binary format (bfile: .bim/.bed/.fam). Thus, before performing the match, vcf files must be converted to plink binary format using [PLINK 1.9](www.cog-genomics.org/plink/1.9/). Previously, PLINK 1 must be installed. 
 
 ```bash
 # Generate an array with all the samples names
-folders=("SRR14478014" "SRR14478020" "SRR14478026" "SRR14478042" "SRR14478011" "SRR14478018" "SRR14478041" "SRR14478044" "SRR14478047" "SRR14478050" "SRR14478053" "SRR14478054" "SRR14478062" "SRR14478068" "SRR14478072" "SRR11304582" "SRR11304583" "SRR11304584" "SRR11304585"  "SRR11304589" "SRR11304586"  "SRR11304590" "SRR11304587"  "SRR11304591")
+folders=("SRR14478014" "SRR14478020" "SRR14478026" "SRR14478042" "SRR14478011" "SRR14478018" "SRR14478041" 
+"SRR14478044" "SRR14478047" "SRR14478050" "SRR14478053" "SRR14478054" "SRR14478062" "SRR14478068" "SRR14478072" 
+"SRR11304582" "SRR11304583" "SRR11304584" "SRR11304585"  "SRR11304589" "SRR11304586"  "SRR11304590" "SRR11304587"  "SRR11304591")
 
 cd /media/sequentia/sdb1/visitor12/PRS_Results/
 
@@ -102,12 +110,18 @@ for folder in "${folders[@]}"; do plink2 --bfile "$folder"_filled --freq --out "
 for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS001866_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/; done
 for folder in "${folders[@]}"; do match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/; done
 ```
-Once the match step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) --score function. FORMULA!!!! 
+Once the match step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) --score function. The score is calculated following the next formula:
+> ![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/e76a5f8a-f587-4c82-88b1-e5af61f71f29),
+>
+> where _β_<sub>i</sub> is the effect size of SNP _i, dosage<sub>ij</sub>_ is the number of effect alleles observed in the sample _j_,
+> _P_ is the ploidy of the individual (2 in case of humans), and _M<sub>j</sub>_ is the number of non-missing SNPs observed for individual _j_.    
 
 ```bash
 # Calculate PRS for each sample
-for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2; done
-for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS002077/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS002077/plink2; done
+for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz \
+--bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2; done
+for folder in "${folders[@]}"; do plink2 --score ./$folder/PGS002077/"$folder"-filled_ALL_additive_0.scorefile.gz \
+--bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS002077/plink2; done
 
 # See score of each sample
 for folder in "${folders[@]}"; do cat ./$folder/PGS001866/plink2.sscore; done
