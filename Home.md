@@ -74,7 +74,7 @@ mkdir PRS_Results
 cp /media/sequentia/sdb1/visitor12/SRRXXXXXXX/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /media/sequentia/sdb1/visitor12/PRS_Results/
 ```
 
-## 3. Plygenic risk score (PRS) Calculation
+## 3. Polygenic risk score (PRS) calculation
 
 First, the PRS scorefiles must be downloaded from the PGS catalog through the [PGS Catalog utilities](https://github.com/PGScatalog/pgscatalog_utils). Scoring files were downloaded by its PGS ID (accession) in genome build GRCh37.
 
