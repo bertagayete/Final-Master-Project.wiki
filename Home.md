@@ -147,7 +147,6 @@ for folder in "${folders[@]}"; do
 done
 ```
 
-
 ## 4. Principal Component Analysis (PCA)
 
 To perform a PCA, first we need to merge all the vcf files of all the samples. Then, the merged vcf must be converted into PLINK binary format to calculate the firsts principal components using PLINK 1.9. To merge the vcfs, the `bcftools merge` function was used.
@@ -183,7 +182,7 @@ bcftools merge <list_of_files_to_be_merged> > merged.vcf
 ../.././plink --bfile merged --cluster --read-genome merged_GIBD.genome --mds-plot 4 --K 2 --out strat
 ```
 
-After all these steps, we used R to represent the two first principal compoments.
+After all these steps, R was used to represent the two first principal components.
 
 ```r
 strat <- read.table("PCA.txt", header=T)
@@ -192,3 +191,7 @@ ggplot(strat, aes(x=C1, y=C2)) + geom_point(aes(colour = factor(pheno))) +
   xlab("PC1") + ylab("PC2") + theme_classic() +
   scale_color_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))
 ```
+
+## 5. Statistics - Manuscript Figures
+
+
