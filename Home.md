@@ -1,4 +1,16 @@
+## Table of contents
+- [Workflow overview](#workflow-overview)
+- [1. Downloading open data from SRA](#1-downloading-open-data-from-sra)
+- [2. Variant calling](#2-variant-calling)
+- [3. Polygenic risk score (PRS) calculation](#3-polygenic-risk-score--prs--calculation)
+- [4. Principal Component Analysis (PCA)](#4-principal-component-analysis--pca-)
+- [5. Manuscript Figures](#5-manuscript-figures)
+
+## Workflow overview 
+
 ## 1. Downloading open data from SRA
+
+All data used in this project was obtained from the online and public repository Sequence Read Archive (SRA).
 
 We downloaded genomic data from two different projects: [PRJNA612486](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA612486) (endometriosis cases) and [PRJNA728520](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA728520) (controls). We used the [SRA Toolkit](https://github.com/ncbi/sra-tools/wiki/02.-Installing-SRA-Toolkit) to download the data from SRA. 
 
@@ -19,7 +31,7 @@ The selected samples were:
 <!--StartFragment--><google-sheets-html-origin><!--td {border: 1px solid #cccccc;}br {mso-data-placement:same-cell;}-->
 
 STATUS | RUN ID | Age
--- | -- | --
+:--: | :--: | :--:
 Control | SRR14478011 | 33
 Control | SRR14478014 | 31
 Control | SRR14478018 | 40
@@ -51,7 +63,7 @@ Endometriosis | SRR11304591 | 35
 
 ## 2. Variant calling
 
-We used the software GINO from Sequentia Biotech, Barcelona, to perform the aligment and the variant calling. GINO performs the alignment using the Burrows-Wheeler Alignment (BWA) Tool and the variant calling using the HaplotypeCaller of GATK.
+We used the software GINO from Sequentia Biotech, Barcelona, to perform the alignment and the variant calling. GINO performs the alignment using the Burrows-Wheeler Alignment (BWA) Tool and the variant calling using the HaplotypeCaller of GATK.
 
 The bed file used for the endometriosis samples was the Agilent SureSelect Human All Exon V7 modified by adding the genomic positions of the score. Besides, the bed file used for the control samples was the Agilent SureSelect Human All Exon V6.
 
@@ -121,7 +133,7 @@ for folder in "${folders[@]}"; do
   match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/
 done
 ```
-Once the match step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) `--score` function. The score is calculated following the next formula:
+Once the matching step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) `--score` function. The score is calculated following the next formula:
 > ![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/e76a5f8a-f587-4c82-88b1-e5af61f71f29),
 >
 > where _β_<sub>i</sub> is the effect size of SNP _i, dosage<sub>ij</sub>_ is the number of effect alleles observed in the sample _j_,
@@ -145,11 +157,18 @@ done
 for folder in "${folders[@]}"; do 
   cat ./$folder/PGS002077/plink2.sscore
 done
+
+# Obtain a txt file with the scores of each sample
+for folder in "${folders[@]}"; do cat ./$folder/PGS001866/plink2.sscore; done | grep -v IID > PGS001866_scores.txt
+for folder in "${folders[@]}"; do cat ./$folder/PGS002077/plink2.sscore; done | grep -v IID > PGS002077_scores.txt
+
+# Obtain a txt file with all the SNPs that matched the scoring file against the target dataset, and thus, participated in the score computation
+for folder in "${folders[@]}"; do zcat ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz; done | grep -v effect_allele > PGS01866_snps.txt
 ```
 
 ## 4. Principal Component Analysis (PCA)
 
-To perform a PCA, first we need to merge all the vcf files of all the samples. Then, the merged vcf must be converted into PLINK binary format to calculate the firsts principal components using PLINK 1.9. To merge the vcfs, the `bcftools merge` function was used.
+To perform a PCA, first, we need to merge all the vcf files of all the samples. Then, the merged vcf must be converted into PLINK binary format to calculate the first principal components using `PLINK 1.9 --cluster` function. To merge the vcfs, the `bcftools merge` function was used.
 
 ```bash
 # Run docker
@@ -182,16 +201,124 @@ bcftools merge <list_of_files_to_be_merged> > merged.vcf
 ../.././plink --bfile merged --cluster --read-genome merged_GIBD.genome --mds-plot 4 --K 2 --out strat
 ```
 
-After all these steps, R was used to represent the two first principal components.
+After all these steps, R was used to represent the two first principal components:
 
 ```r
 strat <- read.table("PCA.txt", header=T)
 strat$pheno<-c(rep("endo",9),rep("control",15))
+
+library(ggplot2)
 ggplot(strat, aes(x=C1, y=C2)) + geom_point(aes(colour = factor(pheno))) + 
   xlab("PC1") + ylab("PC2") + theme_classic() +
   scale_color_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))
 ```
 
-## 5. Statistics - Manuscript Figures
+## 5. Manuscript Figures
 
+The graphical representation of the results and the statistical analysis were conducted using the software R-Studio version 2022.12.0+353.
 
+First, we must open the `txt` files with the results generated in [3. Polygenic risk score (PRS) calculation](#3-polygenic-risk-score--prs--calculation):
+```r
+# Open datasets
+# PGS001866
+PGS001866 <-read.table("PGS001866_scores.txt")
+colnames(PGS001866)<-c("FID","IID","ALLELE_CT","NAMED_ALLELE_DOSAGE_SUM","SCORE1_AVG")
+
+PGS001866$status<-c(rep("control",15),rep("endo",9))
+
+# PGS002077
+PGS002077 <-read.table("PGS002077_scores.txt")
+colnames(PGS002077)<-c("FID","IID","ALLELE_CT","NAMED_ALLELE_DOSAGE_SUM","SCORE1_AVG")
+
+PGS002077$status<-c(rep("control",15),rep("endo",9))
+
+# SNPs table
+snps<-read.table("PGS01866_snps.txt", header = F)
+colnames(snps)<-c("refsnp_id", "effect_allele", "weight")
+```
+
+We started by analyzing the results obtained with the PGS001866 score:
+
+```r
+# Central limit theorem verification
+shapiro.test(PGS001866$SCORE1_AVG) # Data is not normally distributed
+
+# Outliers test (as PRS are not normally distributed)
+library(outliers)
+grubbs.test(PGS001866$SCORE1_AVG, type = 20) # output: -0.000443926 and -0.000373224 are outliers
+
+# Delete the two outliers samples
+library(dplyr)
+score2<-as.data.frame(filter(PGS001866, SCORE1_AVG != -0.000443926,SCORE1_AVG !=-0.000373224))
+
+# Standarization of PRS
+score2$scaled<-scale(score2$SCORE1_AVG)
+
+# Density distribution plot
+library(ggplot2)
+mu2 <- ddply(score2, "status", summarise, grp.mean=mean(scaled)) # mean group calculation
+ggplot(score2, aes(x=scaled, fill = status)) +
+  geom_density(alpha = 0.5)+xlab("PRS")+ylab("Density")+ theme_classic()+
+  scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))+
+  geom_vline(data=mu2, aes(xintercept=grp.mean, color= status), linetype = "longdash")+
+  scale_color_manual(values = c("peachpuff","brown4"), name = "Status", labels = c("Control", "Endo"))
+
+# Quantiles plot
+## Divide PRS in 4 quantiles
+four <- quantile(score2$SCORE1_AVG, probs = 0:4/4)
+
+## Classify each sample in each quantile
+score2$four <- cut(score2$SCORE1_AVG, breaks = four, include.lowest = TRUE, labels = c("1", "2", "3", "4"))
+
+## Calculate the proportion of cases and controls in each quantile and create a plot
+counts4<-table(score2$four, score2$status)
+
+prop_cases4 <- counts4[, "endo"]
+prop_controls4 <- counts4[, "control"]
+
+four_props <- data.frame(quantile = c(levels(score2$four),levels(score2$four)),
+                             status = c(rep("control",4), rep("endo",4)),
+                             len = c(prop_controls4, prop_cases4),
+                             yposlabel = c(rep(0.95, 4), rep(0.05, 4)))
+
+ggplot(four_props, aes(x=quantile, y = len, fill=status)) + 
+  geom_bar(position="fill", stat="identity") + theme_classic() + 
+  scale_fill_manual(values = c("salmon","coral4"),name = "Status", labels = c("Control", "Endo"))+
+  ylab('Proportion of individuals')+xlab('Quantiles')+
+  geom_text(aes(y=yposlabel, label = len), color="black", size=3.5)
+
+# Accuracy - ROC curve
+library(pROC)
+roc(score2$status, score2$SCORE1_AVG, plot = TRUE, print.auc=TRUE, ci = TRUE)
+```
+
+We annotated the SNPs that matched the scoring file against the target dataset (using BioMart and the rsID number of each SNP):
+```r
+# Select unique SNPs
+rs2<-unique(snps$refsnp_id)
+
+# SNPs annotation using BioMart (to GRCh38)
+library(biomaRt)
+ensembl_snp <- useEnsembl("snps", dataset="hsapiens_snp")
+snps_ANOTTATED<- getBM(attributes = c('refsnp_id','chr_name', 'chrom_start', 'chrom_end', 'associated_gene', 'ensembl_type', 'consequence_type_tv'), 
+      filters = 'snp_filter',    
+      values = rs2, 
+      mart = ensembl_snp)
+```
+
+We continued by analyzing the results obtained with the PGS002077 score:
+
+```r
+# PGS002077
+
+# Central limit theorem verification
+shapiro.test(PGS002077$SCORE1_AVG) # Data is normally distributed
+
+# PRS standarization
+PGS002077$scaled<-scale(PGS002077$SCORE1_AVG)
+
+# Box plot 
+ggplot(PGS002077, aes(y=scaled, x = status)) + geom_boxplot(aes(fill = status))+
+  xlab("Status")+ylab("PRS")+ theme_classic()+
+  scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))
+```
