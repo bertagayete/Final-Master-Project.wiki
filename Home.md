@@ -8,6 +8,7 @@
 
 ## Workflow overview 
 
+![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/78cad25e-1347-45df-ac98-4a7c32ba4fd4)
 
 ## 1. Downloading open data from SRA
 
