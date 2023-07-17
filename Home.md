@@ -8,6 +8,7 @@
 
 ## Workflow overview 
 
+
 ## 1. Downloading open data from SRA
 
 All data used in this project was obtained from the online and public repository Sequence Read Archive (SRA).
