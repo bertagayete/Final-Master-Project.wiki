@@ -260,10 +260,11 @@ score2$scaled<-scale(score2$SCORE1_AVG)
 library(ggplot2)
 mu2 <- ddply(score2, "status", summarise, grp.mean=mean(scaled)) # mean group calculation
 ggplot(score2, aes(x=scaled, fill = status)) +
-  geom_density(alpha = 0.5)+xlab("PRS")+ylab("Density")+ theme_classic()+
+  geom_density(alpha = 0.5)+xlab("Standardized PRS")+ylab("Density")+ theme_classic()+
   scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))+
   geom_vline(data=mu2, aes(xintercept=grp.mean, color= status), linetype = "longdash")+
-  scale_color_manual(values = c("peachpuff","brown4"), name = "Status", labels = c("Control", "Endo"))
+  scale_color_manual(values = c("peachpuff","brown4"), name = "Status", labels = c("Control", "Endo"))+
+  theme(legend.position = c(0.85, 0.9))
 
 # Quantiles plot
 ## Divide PRS in 4 quantiles
@@ -329,7 +330,7 @@ PGS002077$scaled<-scale(PGS002077$SCORE1_AVG)
 
 # Box plot 
 ggplot(PGS002077, aes(y=scaled, x = status)) + geom_boxplot(aes(fill = status))+
-  xlab("Status")+ylab("PRS")+ theme_classic()+
+  xlab("Status")+ylab("Standardized PRS")+ theme_classic()+
   scale_fill_manual(values = c("salmon","coral4"), guide = "none")+
   theme(axis.text = element_text(colour = "black", size = 10.2))+
   geom_jitter(width = 0.2, alpha = 0.5)
