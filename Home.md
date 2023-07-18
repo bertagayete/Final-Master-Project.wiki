@@ -306,6 +306,14 @@ snps_ANOTTATED<- getBM(attributes = c('refsnp_id','chr_name', 'chrom_start', 'ch
       filters = 'snp_filter',    
       values = rs2, 
       mart = ensembl_snp)
+
+# Number of matches per sample
+PGS001866 %>%
+  arrange(status,desc(ALLELE_CT)) %>%
+  mutate(FID=factor(FID, levels=FID)) %>%
+  ggplot(aes(x=ALLELE_CT/2, y = FID)) + geom_bar(stat="identity", aes(fill = status), position='dodge')+
+    theme_bw() + scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo")) + 
+    xlab("Nº of matches/sample")+  ylab("Sample ID")
 ```
 
 We continued by analyzing the results obtained with the PGS002077 score:
@@ -322,5 +330,7 @@ PGS002077$scaled<-scale(PGS002077$SCORE1_AVG)
 # Box plot 
 ggplot(PGS002077, aes(y=scaled, x = status)) + geom_boxplot(aes(fill = status))+
   xlab("Status")+ylab("PRS")+ theme_classic()+
-  scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo"))
+  scale_fill_manual(values = c("salmon","coral4"), guide = "none")+
+  theme(axis.text = element_text(colour = "black", size = 10.2))+
+  geom_jitter(width = 0.2, alpha = 0.5)
 ```
