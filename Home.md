@@ -2,8 +2,8 @@
 - [Workflow overview](#workflow-overview)
 - [1. Downloading open data from SRA](#1-downloading-open-data-from-sra)
 - [2. Variant calling](#2-variant-calling)
-- [3. Polygenic risk score (PRS) calculation](#3-polygenic-risk-score--prs--calculation)
-- [4. Principal Component Analysis (PCA)](#4-principal-component-analysis--pca)
+- [3. Polygenic risk score (PRS) calculation](#3-polygenic-risk-score-prs-calculation)
+- [4. Principal Component Analysis (PCA)](#4-principal-component-analysis-pca)
 - [5. Manuscript Figures](#5-manuscript-figures)
 
 ## Workflow overview 
