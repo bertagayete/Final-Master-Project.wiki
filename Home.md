@@ -10,9 +10,11 @@
 
 ![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/78cad25e-1347-45df-ac98-4a7c32ba4fd4)
 
+In brief, data was downloaded from Sequence Read Archive (SRA) in FASTQ format and the scoring files were downloaded from the PGS Catalog. Variant calling files were obtained from FASTQ files and matched with the scoring files. Finally, polygenic risk scores were calculated for each sample.
+
 ## 1. Downloading open data from SRA
 
-All data used in this project was obtained from the online and public repository Sequence Read Archive (SRA).
+All data used in this project was obtained from the online and public repository SRA.
 
 We downloaded genomic data from two different projects: [PRJNA612486](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA612486) (endometriosis cases) and [PRJNA728520](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA728520) (controls). We used the [SRA Toolkit](https://github.com/ncbi/sra-tools/wiki/02.-Installing-SRA-Toolkit) to download the data from SRA. 
 
