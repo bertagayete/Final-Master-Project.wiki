@@ -73,21 +73,22 @@ The bed file used for the endometriosis samples was the Agilent SureSelect Human
 
 ```bash
 # Download GINO image from a repository
-docker pull rbarcelonasequentia/gino:1.2.7
+docker pull gino:latest
 
 # Run docker and gino.py by providing the FASTQ files, the bed file, and reference genome files
 # This step was performed for each of the 24 samples
-docker run --rm -v /media/sequentia/sdb1/visitor12/gino/:/gino/ \
--v /media/sequentia/sdb1/visitor12/REFERENCE/hg19/:/task/in/reference/\ 
--v /media/sequentia/sdb1/visitor12/SRRXXXXXXX/:/task/out/ -v /media/sequentia/synology_backup/asquitieri/:/task/NAS/ \
--v /media/sequentia/synology_backup/asquitieri/SNP/:/task/in/SNP/ \
--v /media/sequentia/sdb1/visitor12/bed_files/:/task/bed/ f465d27ce9bd \
+docker run --rm -v /path/to/gino/:/gino/ \
+-v /path/to/REFERENCE/:/task/in/reference/\ 
+-v /path/to/FASTQ:/task/out/ 
+-v /path/to/backup/:/task/NAS/ \
+-v /path/to/DATABASES/:/task/in/SNP/ \
+-v /path/to/bed_files/:/task/bed/ f465d27ce9bd \
 python3 /gino/germline/gino.py calling -f /task/out/SRRXXXXXX.fastq.gz /task/out/SRRXXXXXX_2.fastq.gz \
 --bed /task/bed/XXXXXXXXXXX.bed --bed-annot /task/bed/XXXXXXXXXXXX.bed   --genome hg19 --sequencing TS -p MACROGEN
 
 # Put all the vcf files in the same folder
 mkdir PRS_Results
-cp /media/sequentia/sdb1/visitor12/SRRXXXXXXX/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /media/sequentia/sdb1/visitor12/PRS_Results/
+cp /path/to/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /path/to/PRS_Results/
 ```
 
 ## 3. Polygenic risk score (PRS) calculation
@@ -96,11 +97,13 @@ First, the PRS scorefiles must be downloaded from the PGS catalog through the [P
 
 ```bash
 # Downloading scoring files using the PGS Catalog API
-download_scorefiles --pgs PGS001866,PGS002077 --build GRCh37 --outdir /media/sequentia/sdb1/visitor12/PRS_Results
+download_scorefiles --pgs PGS001866,PGS002077 --build GRCh37 --outdir /path/to/PRS_Results/
 
 # Obtain the long format of the score files
-combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS001866_combined.txt
-combine_scorefiles --scorefiles /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile /media/sequentia/sdb1/visitor12/PRS_Results/PGS002077_combined.txt
+cd /path/to/PRS_Results/
+
+combine_scorefiles --scorefiles PGS001866_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile PGS001866_combined.txt
+combine_scorefiles --scorefiles PGS002077_hmPOS_GRCh37.txt.gz --target_build GRCh37 --outfile PGS002077_combined.txt
 ```
 
 Then, the scoring file variants must be matched against the variants in the target dataset. Target variants must be in plink binary format (bfile: .bim/.bed/.fam). Thus, before performing the match, vcf files must be converted to plink binary format using [PLINK 1.9](www.cog-genomics.org/plink/1.9/). Previously, PLINK 1 must be installed. 
@@ -110,8 +113,6 @@ Then, the scoring file variants must be matched against the variants in the targ
 folders=("SRR14478014" "SRR14478020" "SRR14478026" "SRR14478042" "SRR14478011" "SRR14478018" "SRR14478041" 
 "SRR14478044" "SRR14478047" "SRR14478050" "SRR14478053" "SRR14478054" "SRR14478062" "SRR14478068" "SRR14478072" 
 "SRR11304582" "SRR11304583" "SRR11304584" "SRR11304585"  "SRR11304589" "SRR11304586"  "SRR11304590" "SRR11304587"  "SRR11304591")
-
-cd /media/sequentia/sdb1/visitor12/PRS_Results/
 
 # Convert vcf to plink binary files (.bim/.bed/.fam)
 for folder in "${folders[@]}"; do 
