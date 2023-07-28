@@ -170,6 +170,54 @@ for folder in "${folders[@]}"; do cat ./$folder/PGS002077/plink2.sscore; done | 
 # Obtain a txt file with all the SNPs that matched the scoring file against the target dataset, and thus, participated in the score computation
 for folder in "${folders[@]}"; do zcat ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz; done | grep -v effect_allele > PGS01866_snps.txt
 ```
+#### Positions of the score sequenced in our samples
+Since the two PRS were created from WGS data, while patients in our study were sequenced using WXS, we determined the number of genomic positions in the score that were sequenced in our samples. For controls, the intersection between the genomic positions of the score and the bed file including 200 bp flanking each region was examined:
+
+```bash
+# Convert scoring file into a bed file
+cut -f1,2 PGS001866_combined.txt | sed 's/^/chr/' | awk -v OFS='\t' '{ print $1, $2, $2 }' | awk 'FNR>1 {print}' > PGS001866.bed
+cut -f1,2 PGS002077_combined.txt | sed 's/^/chr/' | awk -v OFS='\t' '{ print $1, $2, $2 }' | awk 'FNR>1 {print}' > PGS002077.bed
+
+# Add 200 bp flanking each region to bed file
+awk -v OFS='\t' '{ $2 = $2 - 200; $3 = $3 + 200 } 1' XXXXXXXXXXX.bed > XXXXXXXXXXX_flanking.bed
+
+# Intersect
+docker run -v /path/to/bed/:/task/ -it f465d27ce9bd
+cd /task/
+bedtools intersect -a PGS001866.bed -b XXXXXXXXXXX_flanking.bed -u | wc -l
+bedtools intersect -a PGS002077.bed -b XXXXXXXXXXX_flanking.bed -u | wc -l
+```
+
+For cases, as the bed file was previously modified by adding the genomic positions of the score, the average depth in bam per bed region was calculated. Then, the output file was filtered to select the genomic positions with > 2 reads using [Sambamba](https://github.com/biod/sambamba). Next, the filtrated genomic positions were intersected with the genomic positions of the score.
+
+```bash
+# Add 200 bp flanking each region to bed file
+awk -v OFS='\t' '{ $2 = $2 - 200; $3 = $3 + 200 } 1' XXXXXXXXXXX.bed > XXXXXXXXXXX_flanking.bed
+
+# Calculate average depth in bam per bed region for each sample
+for folder in SRR11304582 SRR11304583 SRR11304584 SRR11304585 SRR11304589 SRR11304586 SRR11304590 SRR11304587 SRR11304591; do 
+  docker run -v /path/to/bam/:/task/ -v /path/to/bed/:/task/bed/ f465d27ce9bd \
+  /sambamba-0.7.1/sambamba depth region -L /task/bed/XXXXXXXXXXX_flanking.bed \
+  -F "mapping_quality > 20" --min-base-quality=11 --nthreads=30 \
+  /task/"$folder"_recaled.bam > "$folder"_cov.bed 
+done
+
+# Filter positions > 2 reads
+for folder in SRR11304582 SRR11304583 SRR11304584 SRR11304585 SRR11304589 SRR11304586 SRR11304590 SRR11304587 SRR11304591; do
+  awk '$5 > 2' "$folder"_cov.bed > "$folder"_more2_cov.bed 
+done
+
+# Intersect
+docker run -v /path/to/bed/:/task/ -it f465d27ce9bd
+cd /task/
+for folder in SRR11304582 SRR11304583 SRR11304584 SRR11304585 SRR11304589 SRR11304586 SRR11304590 SRR11304587 SRR11304591; do
+  count=$(bedtools intersect -a PGS001866.bed -b "$folder"_more2_cov.bed -u | wc -l); echo "$folder $count" 
+done
+
+for folder in SRR11304582 SRR11304583 SRR11304584 SRR11304585 SRR11304589 SRR11304586 SRR11304590 SRR11304587 SRR11304591; do
+  count=$(bedtools intersect -a PGS002077.bed -b "$folder"_more2_cov.bed -u | wc -l); echo "$folder $count" 
+done
+``` 
 
 ## 4. Principal Component Analysis (PCA)
 
