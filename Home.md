@@ -385,4 +385,12 @@ ggplot(PGS002077, aes(y=scaled, x = status)) + geom_boxplot(aes(fill = status))+
   scale_fill_manual(values = c("salmon","coral4"), guide = "none")+
   theme(axis.text = element_text(colour = "black", size = 10.2))+
   geom_jitter(width = 0.2, alpha = 0.5)
+
+# Number of matches per sample
+PGS002077 %>%
+  arrange(status,desc(ALLELE_CT)) %>%
+  mutate(FID=factor(FID, levels=FID)) %>%
+  ggplot(aes(x=ALLELE_CT/2, y = FID)) + geom_bar(stat="identity", aes(fill = status), position='dodge')+
+    theme_bw() + scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo")) + 
+    xlab("Nº of matches/sample")+  ylab("Sample ID")
 ```
