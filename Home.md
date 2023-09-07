@@ -5,7 +5,6 @@
 - [3. Polygenic risk score (PRS) calculation](#3-polygenic-risk-score-prs-calculation)
 - [4. Principal Component Analysis (PCA)](#4-principal-component-analysis-pca)
 - [5. Manuscript Figures](#5-manuscript-figures)
-- [6. Translating polygenic scores onto the absolute scale](#6-translating-polygenic-scores-onto-the-absolute-scale)
 
 ## Workflow overview 
 
@@ -394,71 +393,4 @@ PGS002077 %>%
   ggplot(aes(x=ALLELE_CT/2, y = FID)) + geom_bar(stat="identity", aes(fill = status), position='dodge')+
     theme_bw() + scale_fill_manual(values = c("salmon","coral4"), name = "Status", labels = c("Control", "Endo")) + 
     xlab("Nº of matches/sample")+  ylab("Sample ID")
-```
-
-## 6. Translating polygenic scores onto the absolute scale
-
-To convert a polygenic Z-score into an absolute estimate of risk, we must know the predicitve utility of the polygenic score (AUC), and the prevelance of the outcome in the general population. Then it is possible to estimate the proportion of cases within each polygenic score quantile using bivariate-normal distribution.
-
-The code used is adapted from the one described by Pain _et al._ in https://opain.github.io/GenoPred/Absolute_Conversion.html.
-
-```r
-# Define a function that estimates case-control probabilities for different quantiles of a PRS distribution.
-ccprobs.f <- function(PRS_auc, prev, n_quantile){
-  
-  # Convert AUC into cohen's d
-  d <- sqrt(2)*qnorm(PRS_auc)
-  
-  # Set mean difference between cases and control polygenic scores
-  mu_case <- d
-  mu_control <- 0
-  
-  # Estimate mean and variance of polygenic scores across case and control
-  varPRS <- prev*(1+(d^2) - (d*prev)^2) + (1-prev)*(1 - (d*prev)^2)
-  E_PRS <- d*prev
-  
-  # Estimate polygenic score quantiles
-  by_quant<-1/n_quantile
-  p_quant <- seq(by_quant, 1-by_quant, by=by_quant)
-  quant_vals_PRS <- rep(0, length(p_quant))
-  quant_f_solve <- function(x, prev, d, pq){prev*pnorm(x-d) + (1-prev)*pnorm(x) - pq}
-  for(i in 1:length(p_quant)){
-    quant_vals_PRS[i] <- unlist(uniroot(quant_f_solve, prev=prev, d=d, pq= p_quant[i], interval=c(-2.5, 2.5), extendInt = "yes", tol=6e-12)$root)
-  }
-  
-  # Create a table for output
-  ul_qv_PRS <- matrix(0, ncol=2, nrow=n_quantile)
-  ul_qv_PRS[1,1] <- -Inf
-  ul_qv_PRS[2:n_quantile,1] <- quant_vals_PRS
-  ul_qv_PRS[1:(n_quantile-1),2] <- quant_vals_PRS
-  ul_qv_PRS[n_quantile,2] <- Inf
-  
-  ul_qv_PRS<-cbind(ul_qv_PRS, (ul_qv_PRS[,1:2]-E_PRS)/sqrt(varPRS))
-  
-  # Estimate case control proportion for each quantile
-  prob_quantile_case <- pnorm(ul_qv_PRS[,2], mean = mu_case) - pnorm(ul_qv_PRS[,1], mean = mu_case)
-  prob_quantile_control <- pnorm(ul_qv_PRS[,2], mean = mu_control) - pnorm(ul_qv_PRS[,1], mean = mu_control)
-  p_case_quantile <- (prob_quantile_case*prev)/by_quant
-  p_cont_quantile <- (prob_quantile_control*(1-prev))/by_quant
-  
-  # Return output
-  out <- cbind(ul_qv_PRS[,3:4],p_cont_quantile, p_case_quantile)
-  row.names(out) <- 1:n_quantile
-  colnames(out) <- c("q_min", "q_max","p_control", "p_case")
-  
-  data.frame(out)
-}
-
-
-# Assign individuals to estimated PRS quantiles
-est_cc<-ccprobs.f(PRS_auc=0.62, prev=0.1, n_quantile=20)
-n_quant<-20
-est_cc<-data.frame(Phenotype="Endometriosis",Quantile=1:n_quant, est_cc)
-
-# Representation
-ggplot(est_cc, aes(x=Quantile, y=p_case)) +
-  geom_point(alpha=0.8, color = "coral3") +
-  geom_line(alpha=0.8, color = "coral3") +
-  labs(y="p(case)") +
-  theme_cowplot(12)
 ```
