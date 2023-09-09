@@ -10,7 +10,7 @@
 
 ![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/78cad25e-1347-45df-ac98-4a7c32ba4fd4)
 
-In brief, data was downloaded from Sequence Read Archive (SRA) in FASTQ format and the scoring files were downloaded from the PGS Catalog. Variant calling files were obtained from FASTQ files and matched with the scoring files. Finally, polygenic risk scores were calculated for each sample.
+In brief, data was downloaded from Sequence Read Archive (SRA) in FASTQ format and the scoring files were downloaded from the PGS Catalog. Variant calling files (vcf) were obtained from FASTQ files and matched with the scoring files. Finally, polygenic risk scores were calculated for each sample.
 
 ## 1. Downloading open data from SRA
 
@@ -86,7 +86,7 @@ docker run --rm -v /path/to/gino/:/gino/ \
 python3 /gino/germline/gino.py calling -f /task/out/SRRXXXXXX.fastq.gz /task/out/SRRXXXXXX_2.fastq.gz \
 --bed /task/bed/XXXXXXXXXXX.bed --bed-annot /task/bed/XXXXXXXXXXXX.bed   --genome hg19 --sequencing TS -p MACROGEN
 
-# Put all the vcf files in the same folder
+# Put all the variant calling files (vcf) in the same folder
 mkdir PRS_Results
 cp /path/to/calling_output/SRRXXXXX_tmp/SRRXXXXXX.vcf /path/to/PRS_Results/
 ```
@@ -124,11 +124,6 @@ for folder in "${folders[@]}"; do
   plink --bfile "$folder" --set-missing-var-ids @:# --make-bed --keep-allele-order --out "$folder"_filled
 done
 
-# Calculate allele frequencies
-for folder in "${folders[@]}"; do 
-  plink2 --bfile "$folder"_filled --freq --out "$folder"_freq
-done
-
 # Match variants
 for folder in "${folders[@]}"; do 
  match_variants -d "$folder"_filled -s PGS001866_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS001866/
@@ -138,13 +133,18 @@ for folder in "${folders[@]}"; do
   match_variants -d "$folder"_filled -s PGS002077_combined.txt -t "$folder"_filled.bim --min_overlap 0.00 --outdir ./$folder/PGS002077/
 done
 ```
-Once the matching step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) `--score` function. The score is calculated following the next formula:
+Once the matching step is over, the PRS of each sample can be assessed using [PLINK 2.0](www.cog-genomics.org/plink/2.0/) `--score` function (previously, PLINK 2 must be installed). The score is calculated following the next formula:
 > ![image](https://github.com/bertagayete/Final-Master-Project/assets/125295867/e76a5f8a-f587-4c82-88b1-e5af61f71f29),
 >
 > where _β_<sub>i</sub> is the effect size of SNP _i, dosage<sub>ij</sub>_ is the number of effect alleles observed in the sample _j_,
 > _P_ is the ploidy of the individual (2 in case of humans), and _M<sub>j</sub>_ is the number of non-missing SNPs observed for individual _j_.    
 
 ```bash
+# Calculate allele frequencies
+for folder in "${folders[@]}"; do 
+  plink2 --bfile "$folder"_filled --freq --out "$folder"_freq
+done
+
 # Calculate PRS for each sample
 for folder in "${folders[@]}"; do 
   plink2 --score ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz --bfile "$folder"_filled --read-freq "$folder"_freq.afreq --out ./$folder/PGS001866/plink2
@@ -171,7 +171,9 @@ for folder in "${folders[@]}"; do cat ./$folder/PGS002077/plink2.sscore; done | 
 for folder in "${folders[@]}"; do zcat ./$folder/PGS001866/"$folder"-filled_ALL_additive_0.scorefile.gz; done | grep -v effect_allele > PGS01866_snps.txt
 ```
 #### Loci of the scores sequenced in our samples
-Since the two PRS were created from individual-level genome-wide genotyped data, while patients in our study were sequenced using WXS, we determined the number of genomic positions of each score that were sequenced in our samples. For controls, the intersection between the genomic positions included in the score and the bed file including 200 bp flanking each region was examined:
+Since the two PRS were created from individual-level genome-wide genotyped data, while patients in our study were sequenced using Whole Exome Sequencing (WXS), we determined the number of genomic positions of each score that were sequenced in our samples. 
+
+For controls, the intersection between the genomic positions included in the score and the bed file including 200 bp flanking each region, was examined:
 
 ```bash
 # Convert scoring file into a bed file
@@ -188,7 +190,7 @@ bedtools intersect -a PGS001866.bed -b XXXXXXXXXXX_flanking.bed -u | wc -l
 bedtools intersect -a PGS002077.bed -b XXXXXXXXXXX_flanking.bed -u | wc -l
 ```
 
-For cases, as the bed file was previously modified by adding the genomic positions of the score, the average depth in the bam file per bed region was calculated. Then, the output file was filtered to select the genomic positions with > 2 reads using [Sambamba](https://github.com/biod/sambamba). Next, the filtrated genomic positions were intersected with the genomic positions of the score.
+For cases, as the bed file was previously modified by adding the genomic positions of the score, the average depth in the bam file per bed region was calculated using [Sambamba](https://github.com/biod/sambamba). Then, the output file was filtered to select the genomic positions with > 2 reads. Next, the filtrated genomic positions were intersected with the genomic positions of the score.
 
 ```bash
 # Add 200 bp flanking each region to bed file
@@ -221,7 +223,7 @@ done
 
 ## 4. Principal Component Analysis (PCA)
 
-To perform a PCA, first, we need to merge all the vcf files of all the samples. Then, the merged vcf must be converted into PLINK binary format to calculate the first principal components using `PLINK 1.9 --cluster` function. To merge the vcfs, the `bcftools merge` function was used.
+To perform a PCA, first, we need to merge all the vcf files of all the samples. Then, the merged vcf must be converted into PLINK 1 binary format to calculate the first principal components using `PLINK 1.9 --cluster` function. To merge the vcfs, the `bcftools merge` function was used.
 
 ```bash
 # Run docker
